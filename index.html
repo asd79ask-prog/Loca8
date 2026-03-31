@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="محلل الأبراج">
+
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>محلل الأبراج والسكترات</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+<style>
+  :root{
+    --bg:#f3f6fb;--panel:#ffffff;--panel2:#f8fbff;--line:#d8e1ef;--text:#172133;--muted:#5b6b83;
+    --blue:#2f6fec;--green:#1f9d55;--red:#dc2626;--gold:#d97706;
+    --top:#eef4ff;--top-text:#172133;
+  }
+  body.dark{
+    --bg:#0b1220;--panel:#111a2b;--panel2:#0f1725;--line:#263247;--text:#e5edf7;--muted:#99a8bf;
+    --blue:#4f8cff;--green:#21c55d;--red:#ef4444;--gold:#f59e0b;
+    --top:#0d1626;--top-text:#e5edf7;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif;transition:background .2s,color .2s}
+  .top{padding:12px 14px;border-bottom:1px solid var(--line);background:var(--top);color:var(--top-text);position:sticky;top:0;z-index:1000}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+  .themePill{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:var(--panel)}
+  .top h1{margin:0 0 6px;font-size:20px}
+  .sub{color:var(--muted);font-size:13px;line-height:1.6}
+  .sub:empty{display:none}
+  .layout{display:grid;grid-template-columns:420px 1fr;gap:10px;padding:10px;height:calc(100vh - 76px)}
+  .sidebar,.mapWrap{min-height:0}
+  .sidebar{display:grid;grid-template-rows:auto auto 1fr auto;gap:10px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+  .card h2{margin:0 0 8px;font-size:16px}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{appearance:none;border:none;background:#20304a;color:#fff;padding:10px 12px;border-radius:10px;cursor:pointer;font-size:14px}
+  .btn.primary{background:var(--blue)}
+  .btn.success{background:#146c43}
+  .btn.warn{background:#7c2d12}
+  .btn.secondary{background:#475569}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .input, textarea{
+    width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:14px
+  }
+  textarea{min-height:130px;resize:vertical}
+  label{display:block;font-size:13px;margin-bottom:6px;color:var(--text)}
+  .filesGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .small{font-size:12px;color:var(--muted);line-height:1.6}
+  .status{font-size:12px;padding:6px 10px;border-radius:999px;display:inline-block;background:#182233;border:1px solid var(--line)}
+  .list{overflow:auto;min-height:160px}
+  .item{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;cursor:pointer}
+  .item.active{border-color:#8fb3ff;box-shadow:0 0 0 1px #8fb3ff inset}
+  .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;margin-left:6px}
+  .zain{background:rgba(79,140,255,.15);border:1px solid rgba(79,140,255,.35)}
+  .asia{background:rgba(33,197,93,.15);border:1px solid rgba(33,197,93,.35)}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;direction:ltr;text-align:left}
+  .kv{display:grid;grid-template-columns:96px 1fr;gap:6px 8px;font-size:13px}
+  .mapWrap{display:grid;grid-template-rows:1fr auto;gap:10px}
+  #map{height:100%;min-height:420px;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+  .infoBox{max-height:220px;overflow:auto}
+  .hint{color:var(--text);background:var(--panel2);border:1px dashed var(--line);padding:10px;border-radius:10px;font-size:13px;line-height:1.7}
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .sep{height:1px;background:var(--line);margin:8px 0}
+  @media (max-width: 900px){
+    .layout{grid-template-columns:1fr;height:auto}
+    .mapWrap{order:2}
+    .sidebar{order:1}
+    #map{height:52vh}
+  }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>محلل الأبراج والسكترات</h1>
+  <div class="sub"></div>
+  <div class="toolbar">
+    <button class="btn secondary" id="themeToggleBtn">الوضع الليلي</button>
+    <button class="btn warn" id="resetAllBtn">تصفير البيانات الحالية</button>
+    <span class="themePill" id="themeStatus">الوضع الحالي: نهاري</span>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="sidebar">
+    <div class="card">
+      <h2>الأبراج</h2>
+      <div class="filesGrid">
+        <div><label>زين Excel</label><input class="input" type="file" id="zainFile" accept=".xlsx,.xls" /></div>
+        <div><label>آسيا 2G Excel</label><input class="input" type="file" id="asia2File" accept=".xlsx,.xls" /></div>
+        <div><label>آسيا 3G Excel</label><input class="input" type="file" id="asia3File" accept=".xlsx,.xls" /></div>
+        <div><label>آسيا 4G Excel</label><input class="input" type="file" id="asia4File" accept=".xlsx,.xls" /></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn success" id="installBtn">تثبيت الأبراج الحالية</button>
+        <button class="btn" id="loadInstalledBtn">تحميل الأبراج المثبتة</button>
+        <button class="btn warn" id="clearInstalledBtn">حذف الأبراج المثبتة</button>
+      </div>
+      <div style="margin-top:8px">
+        <span class="status" id="towerStatus">لم يتم تثبيت الأبراج بعد</span>
+      </div>
+      <div class="small" style="margin-top:8px">
+        التثبيت يحفظ نسخة مبسطة من الأبراج داخل المتصفح نفسه. بعد ذلك تفتح الصفحة وتضغط <b>تحميل الأبراج المثبتة</b> بدون إعادة اختيار ملفات Excel.
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>التحديثات الآنية</h2>
+      <div class="filesGrid" style="margin-bottom:10px"><div><label>Excel التحديث الآني لآسيا</label><input class="input" type="file" id="asiaUpdateFile" accept=".xlsx,.xls" /></div><div><label>وضع عرض السكترات</label><select class="input" id="sectorMode"><option value="only" selected>إظهار السكتر المطلوب فقط</option><option value="highlight">إظهار كل السكترات وتلوين المطلوب</option></select></div></div><div class="split">
+        <div>
+          <label>تحديث آسيا النصي</label>
+          <textarea id="asiaText" placeholder="ألصق نص تحديث آسيا هنا"></textarea>
+        </div>
+        <div>
+          <label>تحديث زين النصي</label>
+          <textarea id="zainText" placeholder="ألصق نص تحديث زين هنا"></textarea>
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary" id="analyzeBtn">تحليل وعرض</button>
+        <button class="btn" id="sampleBtn">تحميل المثال الحالي</button>
+        <button class="btn warn" id="clearInputsBtn">تصفير النصوص والنتائج</button>
+      </div>
+    </div>
+
+    <div class="card list">
+      <h2>النتائج</h2>
+      <div id="results"></div>
+    </div>
+
+    <div class="card infoBox" id="detailsBox">اختر نتيجة من القائمة لعرض التفاصيل والرابط.</div>
+  </div>
+
+  <div class="mapWrap">
+    <div id="map"></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js">
+function copyLink(link){
+  navigator.clipboard.writeText(link).then(()=>{
+    alert('تم نسخ الرابط');
+  }).catch(()=>{
+    alert('فشل النسخ');
+  });
+}
+</script>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="">
+function copyLink(link){
+  navigator.clipboard.writeText(link).then(()=>{
+    alert('تم نسخ الرابط');
+  }).catch(()=>{
+    alert('فشل النسخ');
+  });
+}
+</script>
+
+<script>
+const DEFAULT_MAP_VIEW = { lat: 33.3152, lon: 44.3661, zoom: 7 };
+
+/* ======================== Base map ======================== */
+const map = L.map('map', {zoomControl:true}).setView([DEFAULT_MAP_VIEW.lat, DEFAULT_MAP_VIEW.lon], DEFAULT_MAP_VIEW.zoom);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  maxZoom: 19,
+  attribution: 'Tiles &copy; Esri'
+}).addTo(map);
+let graphics = L.layerGroup().addTo(map);
+let markers = L.layerGroup().addTo(map);
+
+/* ======================== State ======================== */
+let state = {
+  towers: { zain: [], asia2: [], asia3: [], asia4: [] },
+  results: [],
+  activeIndex: -1
+};
+
+const sampleAsiaText = `MSISDN: 9647779718739
+Online
+SiteID: BAG2089
+SectorID: L261st_AlGhadeer_BAG2089-2
+Last call time: 30/03/2026 23:31 PM
+City: Baghdad, District: Rusafa, Sub District: Palestine, AlGhadeer.`;
+
+const sampleAsiaExcelRows = [
+  {MSISDN:'7747909892', CITY:'Baghdad', SITE_NAME:'L_Shalal_BAG6133-2', LAST_TIME:'26/03/2026 09:10', STATUS:'ONLINE', LAT:33.41617, LON:44.40665},
+  {MSISDN:'7717482865', CITY:'Baghdad', SITE_NAME:'L262nd_Shalal_BAG6133-2', LAST_TIME:'26/03/2026 09:11', STATUS:'ONLINE', LAT:33.41617, LON:44.40665}
+];
+
+const sampleZainText = `MSISDN
+
+9647866150889
+
+location
+
+اربيل - شورش - رويال مول
+
+LAC+CellID
+
+0524042909
+
+Cell ID
+
+42909
+
+Longitude
+
+44.020985
+
+Latitude
+
+36.202064
+
+Last action Date
+
+20-MAR-2026 20:12
+
+IMSI
+
+418208892049002
+
+Status
+
+OFFLINE
+
+MSISDN
+
+9647827199065
+
+location
+
+اربيل- منطقة اتكونز - قرب جامع اتكونز
+
+LAC+CellID
+
+41820108487441
+
+Cell ID
+
+108487441
+
+Longitude
+
+44.0222
+
+Latitude
+
+36.2523
+
+Last action Date
+
+14-FEB-2026 23:18
+
+IMSI
+
+418204466638756
+
+Status
+
+OFFLINE
+
+MSISDN
+
+9647871124669
+
+location
+
+اربيل- ناجية بحركة- قطعة 8333/1/1
+
+LAC+CellID
+
+0524139487
+
+Cell ID
+
+39487
+
+Longitude
+
+44.0176
+
+Latitude
+
+36.2705
+
+Last action Date
+
+29-OCT-2025 19:53
+
+IMSI
+
+Status
+
+OFFLINE`;
+
+function esc(s){ return String(s ?? '').replace(/[&<>"]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
+function norm(s){ return String(s ?? '').trim().replace(/\s+/g,'').toUpperCase(); }
+function digits(s){ return String(s ?? '').replace(/\D+/g,''); }
+function fnum(v){ const n = Number(v); return Number.isFinite(n) ? n : null; }
+function firstDefined(...vals){ for (const v of vals) if (v !== undefined && v !== null && v !== '') return v; return null; }
+
+function metersToLat(m){ return m / 111320; }
+function metersToLon(m, lat){ return m / (111320 * Math.cos(lat * Math.PI / 180)); }
+function sectorPolygon(lat, lon, azimuth, beamWidth=65, radius=260){
+  const pts = [[lat, lon]];
+  const start = azimuth - beamWidth/2;
+  const end = azimuth + beamWidth/2;
+  for (let i=0; i<=28; i++) {
+    const b = (start + (end-start)*i/28) * Math.PI/180;
+    const dx = radius * Math.sin(b);
+    const dy = radius * Math.cos(b);
+    pts.push([lat + metersToLat(dy), lon + metersToLon(dx, lat)]);
+  }
+  pts.push([lat, lon]);
+  return pts;
+}
+function googleUrl(lat, lon){ return `https://www.google.com/maps?q=${lat},${lon}`; }
+
+/* ======================== IndexedDB ======================== */
+function openDB(){
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('tower-map-db', 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbSet(key, value){
+  const db = await openDB();
+  return new Promise((resolve, reject)=>{
+    const tx = db.transaction('kv', 'readwrite');
+    tx.objectStore('kv').put(value, key);
+    tx.oncomplete = ()=>resolve(true);
+    tx.onerror = ()=>reject(tx.error);
+  });
+}
+async function idbGet(key){
+  const db = await openDB();
+  return new Promise((resolve, reject)=>{
+    const tx = db.transaction('kv', 'readonly');
+    const req = tx.objectStore('kv').get(key);
+    req.onsuccess = ()=>resolve(req.result);
+    req.onerror = ()=>reject(req.error);
+  });
+}
+async function idbDelete(key){
+  const db = await openDB();
+  return new Promise((resolve, reject)=>{
+    const tx = db.transaction('kv', 'readwrite');
+    tx.objectStore('kv').delete(key);
+    tx.oncomplete = ()=>resolve(true);
+    tx.onerror = ()=>reject(tx.error);
+  });
+}
+
+async function applyTheme(theme){
+  const dark = theme === 'dark';
+  document.body.classList.toggle('dark', dark);
+  document.getElementById('themeStatus').textContent = `الوضع الحالي: ${dark ? 'ليلي' : 'نهاري'}`;
+  document.getElementById('themeToggleBtn').textContent = dark ? 'الوضع النهاري' : 'الوضع الليلي';
+  try { await idbSet('themeMode', theme); } catch(e) {}
+}
+
+async function toggleTheme(){
+  const dark = document.body.classList.contains('dark');
+  await applyTheme(dark ? 'light' : 'dark');
+}
+
+function clearFileInput(id){
+  const el = document.getElementById(id);
+  if (el) el.value = '';
+}
+
+function resetMapAndPanels(message='اختر نتيجة من القائمة لعرض التفاصيل والرابط.') {
+  graphics.clearLayers();
+  markers.clearLayers();
+  map.setView([DEFAULT_MAP_VIEW.lat, DEFAULT_MAP_VIEW.lon], DEFAULT_MAP_VIEW.zoom);
+  document.getElementById('detailsBox').innerHTML = message;
+}
+
+function resetCurrentData(){
+  state.results = [];
+  state.activeIndex = -1;
+  document.getElementById('asiaText').value = '';
+  document.getElementById('zainText').value = '';
+  clearFileInput('asiaUpdateFile');
+  renderResults();
+  resetMapAndPanels('تم تصفير النصوص والنتائج الحالية.');
+}
+
+function resetAllData(){
+  state.results = [];
+  state.activeIndex = -1;
+  state.towers = { zain: [], asia2: [], asia3: [], asia4: [] };
+  document.getElementById('asiaText').value = '';
+  document.getElementById('zainText').value = '';
+  ['zainFile','asia2File','asia3File','asia4File','asiaUpdateFile'].forEach(clearFileInput);
+  document.getElementById('towerStatus').textContent = 'تم تصفير البيانات الحالية غير المثبتة';
+  renderResults();
+  resetMapAndPanels('تم تصفير كل البيانات الحالية من الصفحة. الأبراج المثبتة في المتصفح لم تُحذف.');
+}
+
+/* ======================== Excel parsing ======================== */
+async function readWorkbook(file){
+  const data = await file.arrayBuffer();
+  const wb = XLSX.read(data, {type:'array'});
+  return wb;
+}
+function sheetToJson(wb){
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  return XLSX.utils.sheet_to_json(ws, {defval:''});
+}
+function parseSectorNoFromAsiaName(name){
+  const s = String(name || '').trim();
+  let m = s.match(/-(\d+)\s*$/);
+  if (m) return Number(m[1]);
+  m = s.match(/[_-]([ABC])(?:\d+)?\s*$/i);
+  if (m) return ({A:1,B:2,C:3})[m[1].toUpperCase()] || null;
+  m = s.match(/([ABC])(\d+)\s*$/i);
+  if (m) return ({A:1,B:2,C:3})[m[1].toUpperCase()] || null;
+  return null;
+}
+function normalizeAsia2(rows){
+  return rows.map(r => ({
+    provider:'Asiacell', tech:'2G',
+    siteId: String(r['SiteID'] || '').trim(),
+    siteName: String(firstDefined(r['SiteName'], r['site name'], '')).trim(),
+    cellName: String(r['cell name'] || '').trim(),
+    lat: fnum(r['Latitude']),
+    lon: fnum(r['Longitude']),
+    azimuth: fnum(r['Azimuth(Degree)']),
+    beamWidth: fnum(r['Ant_BeamWidth']) || 65,
+    sectorNo: parseSectorNoFromAsiaName(r['cell name']),
+  })).filter(r => r.siteId && r.cellName && Number.isFinite(r.lat) && Number.isFinite(r.lon));
+}
+function normalizeAsia3(rows){
+  return rows.map(r => ({
+    provider:'Asiacell', tech:'3G',
+    siteId: (String(r['Full Site Name'] || '').match(/([A-Z]{3}\d{4})/i) || [,''])[1] || '',
+    siteName: String(r['Full Site Name'] || '').trim(),
+    cellName: String(r['Cell_Name'] || '').trim(),
+    lat: fnum(r['Latitude']),
+    lon: fnum(r['Longitude']),
+    azimuth: fnum(r['Azimuth']),
+    beamWidth: 65,
+    sectorNo: parseSectorNoFromAsiaName(r['Cell_Name']),
+  })).filter(r => r.siteName && r.cellName && Number.isFinite(r.lat) && Number.isFinite(r.lon));
+}
+function normalizeAsia4(rows){
+  return rows.map(r => ({
+    provider:'Asiacell', tech:String(r['Technology'] || '4G').trim(),
+    siteId: (String(r['FullSiteName'] || '').match(/([A-Z]{3}\d{4})/i) || [,''])[1] || '',
+    siteName: String(r['FullSiteName'] || '').trim(),
+    cellName: String(r['CellName'] || '').trim(),
+    lat: fnum(r['RFPlanLatitude']),
+    lon: fnum(r['RFPlanLongitude']),
+    azimuth: fnum(r['Azimuth']),
+    beamWidth: 65,
+    sectorNo: parseSectorNoFromAsiaName(r['CellName']),
+  })).filter(r => r.siteName && r.cellName && Number.isFinite(r.lat) && Number.isFinite(r.lon));
+}
+function normalizeZain(rows){
+  return rows.map(r => ({
+    provider:'Zain',
+    tech: String(r['Tech'] || '').trim(),
+    siteCode: String(firstDefined(r['site code'], r['Site/eNBId'], '')).trim(),
+    siteName: String(r['Site Name'] || '').trim(),
+    cellName: String(r['Cell Name'] || '').trim(),
+    cellId: digits(r['Cell ID']),
+    lat: fnum(r['lat']),
+    lon: fnum(r['Long']),
+    azimuth: fnum(r['Bore']),
+    beamWidth: 65,
+    lacCell: digits(r['LAC_Cell ID/ECGI']),
+    sectorNo: (() => {
+      const cell = String(r['Cell Name']||'').trim();
+      let m = cell.match(/([A-Z])$/i);
+      if (m) return ({A:1,B:2,C:3,D:4,E:5,F:6,G:7,H:8,I:9,J:10})[m[1].toUpperCase()] || null;
+      m = cell.match(/(\d+)$/);
+      return m ? Number(m[1]) : null;
+    })()
+  })).filter(r => r.cellName && Number.isFinite(r.lat) && Number.isFinite(r.lon));
+}
+
+async function loadSelectedTowerFiles(){
+  const zainF = document.getElementById('zainFile').files[0];
+  const a2F = document.getElementById('asia2File').files[0];
+  const a3F = document.getElementById('asia3File').files[0];
+  const a4F = document.getElementById('asia4File').files[0];
+  if (!zainF && !a2F && !a3F && !a4F) return false;
+
+  if (zainF) state.towers.zain = normalizeZain(sheetToJson(await readWorkbook(zainF)));
+  if (a2F) state.towers.asia2 = normalizeAsia2(sheetToJson(await readWorkbook(a2F)));
+  if (a3F) state.towers.asia3 = normalizeAsia3(sheetToJson(await readWorkbook(a3F)));
+  if (a4F) state.towers.asia4 = normalizeAsia4(sheetToJson(await readWorkbook(a4F)));
+
+  updateTowerStatus();
+  return true;
+}
+function updateTowerStatus(){
+  const counts = [
+    `زين: ${state.towers.zain.length}`,
+    `آسيا 2G: ${state.towers.asia2.length}`,
+    `آسيا 3G: ${state.towers.asia3.length}`,
+    `آسيا 4G: ${state.towers.asia4.length}`
+  ];
+  document.getElementById('towerStatus').textContent = counts.join(' | ');
+}
+async function installCurrentTowers(){
+  await loadSelectedTowerFiles();
+  const total = state.towers.zain.length + state.towers.asia2.length + state.towers.asia3.length + state.towers.asia4.length;
+  if (!total) { alert('اختر ملفات الأبراج أولاً ثم اضغط تثبيت.'); return; }
+  await idbSet('installedTowers', state.towers);
+  await idbSet('installedAt', new Date().toISOString());
+  alert('تم تثبيت الأبراج داخل المتصفح. في المرات القادمة افتح الصفحة واضغط "تحميل الأبراج المثبتة".');
+}
+async function loadInstalledTowers(){
+  const data = await idbGet('installedTowers');
+  if (!data) { alert('لا توجد أبراج مثبتة بعد.'); return; }
+  state.towers = data;
+  updateTowerStatus();
+  const at = await idbGet('installedAt');
+  if (at) document.getElementById('towerStatus').textContent += ` | مثبتة: ${new Date(at).toLocaleString('ar-IQ')}`;
+}
+async function clearInstalledTowers(){
+  await idbDelete('installedTowers');
+  await idbDelete('installedAt');
+  alert('تم حذف الأبراج المثبتة من المتصفح.');
+}
+
+/* ======================== Update parsers ======================== */
+function parseAsiaUpdates(text){
+  const raw = String(text || '').trim();
+  if (!raw) return [];
+  const blocks = raw.split(/\n\s*\n(?=MSISDN[:\s])/i).map(x=>x.trim()).filter(Boolean);
+  const out = [];
+  for (const b of blocks) {
+    const msisdn = (b.match(/MSISDN\s*:\s*([0-9]+)/i) || [,''])[1] || (b.match(/MSISDN\s+([0-9]+)/i)||[,''])[1] || '';
+    const siteId = (b.match(/SiteID\s*:\s*([A-Z]{3}\d{4})/i) || [,''])[1] || '';
+    const sectorId = (b.match(/SectorID\s*:\s*([^\n\r]+)/i) || [,''])[1].trim();
+    const status = (b.match(/\b(Online|Offline)\b/i) || [,''])[1] || '';
+    const lastTime = (b.match(/Last\s+call\s+time\s*:\s*([^\n\r]+)/i) || [,''])[1].trim();
+    const cityLine = (b.match(/City\s*:\s*([^\n\r]+)/i) || [,''])[1].trim();
+    const sectorNo = parseSectorNoFromAsiaName(sectorId);
+    out.push({
+      provider:'Asiacell', msisdn, siteId, sectorId, sectorNo, status, lastTime,
+      locationText: cityLine, rawBlock:b
+    });
+  }
+  return out.filter(x => x.msisdn || x.siteId || x.sectorId);
+}
+
+
+function normalizeAsiaUpdateExcel(rows){
+  return rows.map(r => {
+    const siteName = String(firstDefined(r['SITE_NAME'], r['Site Name'], r['site_name'], '')).trim();
+    const siteId = (siteName.match(/([A-Z]{3}\d{4})/i) || [,''])[1] || '';
+    const sectorNo = parseSectorNoFromAsiaName(siteName);
+    return {
+      provider:'Asiacell',
+      msisdn: digits(firstDefined(r['MSISDN'], r['Msisdn'], '')),
+      siteId,
+      sectorId: siteName,
+      sectorNo,
+      status: String(firstDefined(r['STATUS'], r['Status'], r['Phone_Status'], '')).trim(),
+      lastTime: String(firstDefined(r['LAST_TIME'], r['Last Time'], '')).trim(),
+      locationText: String(firstDefined(r['CITY'], r['City'], '')).trim(),
+      lat: fnum(firstDefined(r['LAT'], r['Latitude'], '')),
+      lon: fnum(firstDefined(r['LON'], r['Longitude'], '')),
+      rawBlock: JSON.stringify(r)
+    };
+  }).filter(x => x.msisdn || x.siteId || x.sectorId);
+}
+
+function parseZainUpdates(text){
+  const t = String(text || '').replace(/\r/g,'');
+  if (!t.trim()) return [];
+  const indices = [...t.matchAll(/(?:^|\n)\s*MSISDN\s*(?:\n|$)/g)].map(m => m.index);
+  if (!indices.length) return [];
+  indices.push(t.length);
+  const blocks = [];
+  for (let i=0;i<indices.length-1;i++) {
+    const block = t.slice(indices[i], indices[i+1]).trim();
+    if (block) blocks.push(block);
+  }
+  const get = (block, label) => {
+    const re = new RegExp(label + String.raw`\s*(?:\n|$)\s*([^\n]+)`, 'i');
+    return (block.match(re) || [,''])[1].trim();
+  };
+  const out = [];
+  for (const b of blocks) {
+    const msisdn = get(b, 'MSISDN');
+    const locationText = get(b, 'location');
+    const lacCell = digits(get(b, 'LAC\\+CellID'));
+    const cellId = digits(get(b, 'Cell ID'));
+    const lon = parseFloat(get(b, 'Longitude'));
+    const lat = parseFloat(get(b, 'Latitude'));
+    const lastTime = get(b, 'Last action Date');
+    const imsi = get(b, 'IMSI');
+    const status = get(b, 'Status');
+    out.push({
+      provider:'Zain', msisdn, locationText, lacCell, cellId,
+      lat:Number.isFinite(lat)?lat:null,
+      lon:Number.isFinite(lon)?lon:null,
+      lastTime, imsi, status, rawBlock:b
+    });
+  }
+  return out.filter(x => x.msisdn || x.lacCell || x.cellId);
+}
+
+/* ======================== Matching logic ======================== */
+function getAsiaAll(){ return [...state.towers.asia2, ...state.towers.asia3, ...state.towers.asia4]; }
+function getAsiaSiteRows(siteId, siteNameGuess){
+  const sid = norm(siteId);
+  const nameN = norm(siteNameGuess);
+  return getAsiaAll().filter(r => norm(r.siteId) === sid || norm(r.siteName).includes(sid) || (nameN && norm(r.siteName).includes(nameN)));
+}
+function collectUniqueByCell(rows){
+  const seen = new Set(), out = [];
+  for (const r of rows) {
+    const k = norm(r.cellName);
+    if (!seen.has(k)) { seen.add(k); out.push(r); }
+  }
+  return out;
+}
+function matchAsiaOne(upd){
+  const rows = getAsiaSiteRows(upd.siteId, upd.sectorId);
+  let target = null;
+  if (upd.sectorId) {
+    target = rows.find(r => norm(r.cellName) === norm(upd.sectorId)) || null;
+  }
+  if (!target && upd.sectorNo != null) {
+    target = rows.find(r => r.sectorNo === upd.sectorNo && /4G/i.test(r.tech)) ||
+             rows.find(r => r.sectorNo === upd.sectorNo && /3G/i.test(r.tech)) ||
+             rows.find(r => r.sectorNo === upd.sectorNo);
+  }
+  const center = target || rows[0];
+  if (!center) {
+    return {
+      ...upd, title:`آسيا - ${upd.msisdn || upd.siteId || 'بدون رقم'}`,
+      siteName: upd.siteId || '', lat:null, lon:null, azimuth:null, beamWidth:65,
+      sectors: [], googleMaps:''
+    };
+  }
+  const sectors = collectUniqueByCell(rows);
+  return {
+    ...upd,
+    title:`آسيا - ${upd.msisdn || upd.siteId}`,
+    siteName:center.siteName || upd.siteId,
+    lat:center.lat, lon:center.lon,
+    azimuth:target ? target.azimuth : center.azimuth,
+    beamWidth:target ? target.beamWidth : center.beamWidth,
+    sectors,
+    googleMaps: googleUrl(center.lat, center.lon),
+    matchedCell: target ? target.cellName : ''
+  };
+}
+function distanceScore(aLat,aLon,bLat,bLon){
+  if (![aLat,aLon,bLat,bLon].every(Number.isFinite)) return Infinity;
+  const dy = (aLat-bLat)*111320;
+  const dx = (aLon-bLon)*111320*Math.cos((aLat+bLat)/2*Math.PI/180);
+  return Math.sqrt(dx*dx+dy*dy);
+}
+function getZainSiteRows(center){
+  if (!center) return [];
+  if (center.siteCode) {
+    const byCode = state.towers.zain.filter(r => String(r.siteCode) === String(center.siteCode));
+    if (byCode.length) return byCode;
+  }
+  if (center.siteName) {
+    const byName = state.towers.zain.filter(r => norm(r.siteName) === norm(center.siteName));
+    if (byName.length) return byName;
+  }
+  const nearSameSpot = state.towers.zain.filter(r => distanceScore(center.lat, center.lon, r.lat, r.lon) < 40);
+  if (nearSameSpot.length >= 2) return nearSameSpot;
+  return [];
+}
+function getNearestZainCluster(lat, lon, radiusMeters=120){
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || !state.towers.zain.length) return [];
+  let best = null, bestD = Infinity;
+  for (const r of state.towers.zain) {
+    const d = distanceScore(lat, lon, r.lat, r.lon);
+    if (d < bestD) { bestD = d; best = r; }
+  }
+  if (!best || bestD > radiusMeters) return [];
+  return getZainSiteRows(best);
+}
+function pickZainFocusSector(rows, upd){
+  if (!rows.length) return null;
+  if (upd.lacCell) {
+    const byLac = rows.find(r => digits(r.lacCell) === upd.lacCell);
+    if (byLac) return byLac;
+  }
+  if (upd.cellId) {
+    const byCell = rows.find(r => digits(r.cellId) === upd.cellId);
+    if (byCell) return byCell;
+    const lastDigit = String(upd.cellId).slice(-1);
+    const sectorNo = Number(lastDigit);
+    const bySector = rows.find(r => r.sectorNo === sectorNo);
+    if (bySector) return bySector;
+  }
+  return rows.find(r => Number.isFinite(r.azimuth)) || rows[0] || null;
+}
+function matchZainOne(upd){
+  let target = null;
+  if (upd.lacCell) target = state.towers.zain.find(r => digits(r.lacCell) === upd.lacCell) || null;
+  if (!target && upd.cellId) target = state.towers.zain.find(r => digits(r.cellId) === upd.cellId) || null;
+
+  let sectors = target ? getZainSiteRows(target) : [];
+  if (!sectors.length && Number.isFinite(upd.lat) && Number.isFinite(upd.lon)) {
+    sectors = getNearestZainCluster(upd.lat, upd.lon, 150);
+    if (!target && sectors.length) target = pickZainFocusSector(sectors, upd);
+  }
+
+  const center = target || (sectors.length ? sectors[0] : null) || (Number.isFinite(upd.lat) && Number.isFinite(upd.lon) ? {
+    siteCode:'', siteName: upd.locationText || '', lat:upd.lat, lon:upd.lon, azimuth:null, beamWidth:65, cellName:''
+  } : null);
+
+  if (!center) {
+    return {
+      ...upd, title:`زين - ${upd.msisdn || 'بدون رقم'}`, siteName: upd.locationText || '',
+      lat:null, lon:null, azimuth:null, beamWidth:65, sectors: [], googleMaps:''
+    };
+  }
+
+  if (!target && sectors.length) target = pickZainFocusSector(sectors, upd);
+
+  return {
+    ...upd,
+    title:`زين - ${upd.msisdn || center.siteCode || ''}`,
+    siteName: center.siteName || upd.locationText || '',
+    lat:center.lat, lon:center.lon,
+    azimuth: target ? target.azimuth : null,
+    beamWidth: target ? target.beamWidth : 65,
+    sectors,
+    googleMaps: googleUrl(center.lat, center.lon),
+    matchedCell: target ? target.cellName : '',
+    sectorNo: target ? target.sectorNo : null
+  };
+}
+
+/* ======================== UI ======================== */
+function renderResults(){
+  const box = document.getElementById('results');
+  if (!state.results.length) {
+    box.innerHTML = '<div class="small">لا توجد نتائج بعد. ألصق النصوص ثم اضغط تحليل وعرض.</div>';
+    return;
+  }
+  box.innerHTML = state.results.map((r,i)=>`
+    <div class="item ${i===state.activeIndex?'active':''}" onclick="showResult(${i})">
+      <div><span class="badge ${r.provider==='Zain'?'zain':'asia'}">${r.provider==='Zain'?'زين':'آسيا'}</span> <strong>${esc(r.title)}</strong></div>
+      <div class="small" style="margin-top:6px">${esc(r.siteName || r.locationText || '-')}</div>
+      <div class="sep"></div>
+      <div class="kv">
+        <div>البرج</div><div>${esc(r.siteName || r.siteId || '-')}</div>
+        <div>السكتر</div><div class="mono">${esc(r.matchedCell || r.sectorId || r.cellId || '-')}</div>
+        <div>الإحداثيات</div><div class="mono">${Number.isFinite(r.lat)?r.lat:''}${Number.isFinite(r.lat)?', ':''}${Number.isFinite(r.lon)?r.lon:''}</div>
+        <div>الوقت</div><div>${esc(r.lastTime || '-')}</div>
+      </div>
+    </div>
+  `).join('');
+}
+function showResult(i){
+  state.activeIndex = i;
+  renderResults();
+  const r = state.results[i];
+  graphics.clearLayers();
+  markers.clearLayers();
+
+  if (!Number.isFinite(r.lat) || !Number.isFinite(r.lon)) {
+    document.getElementById('detailsBox').innerHTML = `<div class="small">تعذر تحديد إحداثيات لهذه النتيجة. تأكد من تحميل ملفات الأبراج الصحيحة أو من صحة النص.</div>`;
+    return;
+  }
+
+  const color = r.provider === 'Zain' ? '#4f8cff' : '#21c55d';
+  const focusKey = norm(r.matchedCell || r.sectorId || '');
+  const marker = L.circleMarker([r.lat, r.lon], {radius:8, color:'#fff', weight:2, fillColor:color, fillOpacity:.95})
+    .bindPopup(`<strong>${esc(r.title)}</strong><br>${esc(r.siteName || '')}`);
+  markers.addLayer(marker);
+
+  const sectors = Array.isArray(r.sectors) ? r.sectors : [];
+  const sectorMode = document.getElementById('sectorMode').value;
+  for (const s of sectors) {
+    if (!Number.isFinite(s.azimuth)) continue;
+    const isFocus = focusKey && norm(s.cellName) === focusKey;
+    if (sectorMode === 'only' && sectors.length && !isFocus) continue;
+    const polyColor = isFocus ? '#ffcc00' : color;
+    const fillOpacity = isFocus ? 0.48 : 0.12;
+    const weight = isFocus ? 2.6 : 1.0;
+    graphics.addLayer(L.polygon(sectorPolygon(s.lat, s.lon, s.azimuth, s.beamWidth || 65, isFocus ? 360 : 240), {
+      color: polyColor, weight, fillColor: polyColor, fillOpacity
+    }).bindPopup(`<strong>${esc(s.cellName)}</strong><br>الاتجاه: ${esc(s.azimuth)}°<br>التقنية: ${esc(s.tech || '')}${isFocus?'<br><b>السكتر المطلوب</b>':''}`));
+  }
+  if (!sectors.length && Number.isFinite(r.azimuth)) {
+    graphics.addLayer(L.polygon(sectorPolygon(r.lat, r.lon, r.azimuth, r.beamWidth || 65, 340), {
+      color, weight:2, fillColor:color, fillOpacity:.35
+    }));
+  }
+
+  map.setView([r.lat, r.lon], 18);
+  marker.openPopup();
+  document.getElementById('map').scrollIntoView({behavior:'smooth'});
+
+  document.getElementById('detailsBox').innerHTML = `
+    <div><strong>${esc(r.title)}</strong></div>
+    <div class="sep"></div>
+    <div class="kv">
+      <div>المزوّد</div><div>${esc(r.provider)}</div>
+      <div>البرج</div><div>${esc(r.siteName || r.siteId || '-')}</div>
+      <div>السكتر</div><div class="mono">${esc(r.matchedCell || r.sectorId || '-')}</div><div>نمط العرض</div><div>${document.getElementById('sectorMode').value === 'only' ? 'السكتر المطلوب فقط' : 'كل السكترات مع تمييز المطلوب'}</div>
+      <div>رقم السكتر</div><div>${esc(r.sectorNo ?? '-')}</div>
+      <div>الاتجاه</div><div>${Number.isFinite(r.azimuth) ? esc(r.azimuth + '°') : '-'}</div>
+      <div>الرابط</div><div><a class="btn primary" target="_blank" rel="noopener" href="${r.googleMaps}">فتح في Google Maps</a> <button onclick="copyLink(\'${r.googleMaps}\')" style="margin-right:8px;padding:4px 8px;border-radius:6px;background:#2563eb;color:white;border:none">نسخ</button></div>
+      <div>Google Maps</div><div class="mono">${esc(r.googleMaps || '-')}</div>
+      <div>الوصف</div><div>${esc(r.locationText || '-')}</div>
+      <div>الوقت</div><div>${esc(r.lastTime || '-')}</div>
+      <div>الحالة</div><div>${esc(r.status || '-')}</div>
+    </div>`;
+}
+async function analyze(){
+  await loadSelectedTowerFiles();
+  const asiaUpdatesText = parseAsiaUpdates(document.getElementById('asiaText').value);
+  const zainUpdates = parseZainUpdates(document.getElementById('zainText').value);
+  let asiaExcelUpdates = [];
+  const asiaUpdateFile = document.getElementById('asiaUpdateFile').files[0];
+  if (asiaUpdateFile) {
+    asiaExcelUpdates = normalizeAsiaUpdateExcel(sheetToJson(await readWorkbook(asiaUpdateFile)));
+  }
+
+  const out = [];
+  for (const a of [...asiaExcelUpdates, ...asiaUpdatesText]) out.push(matchAsiaOne(a));
+  for (const z of zainUpdates) out.push(matchZainOne(z));
+
+  state.results = out;
+  state.activeIndex = out.length ? 0 : -1;
+  renderResults();
+  if (out.length) showResult(0);
+  else {
+    resetMapAndPanels('لم يتم العثور على نتائج. تأكد من نص التحديثات وملفات الأبراج.');
+  }
+}
+
+/* ======================== Events ======================== */
+document.getElementById('themeToggleBtn').addEventListener('click', toggleTheme);
+document.getElementById('resetAllBtn').addEventListener('click', resetAllData);
+document.getElementById('clearInputsBtn').addEventListener('click', resetCurrentData);
+document.getElementById('installBtn').addEventListener('click', installCurrentTowers);
+document.getElementById('loadInstalledBtn').addEventListener('click', loadInstalledTowers);
+document.getElementById('clearInstalledBtn').addEventListener('click', clearInstalledTowers);
+document.getElementById('analyzeBtn').addEventListener('click', analyze);
+document.getElementById('sampleBtn').addEventListener('click', ()=>{
+  document.getElementById('asiaText').value = sampleAsiaText;
+  document.getElementById('zainText').value = sampleZainText;
+  alert('تم تحميل المثال النصي. ويمكنك أيضاً اختيار ملف Excel للتحديث الآني لآسيا من الأعلى.');
+});
+
+(async function init(){
+  const savedTheme = await idbGet('themeMode');
+  await applyTheme(savedTheme === 'dark' ? 'dark' : 'light');
+  document.getElementById('asiaText').value = sampleAsiaText;
+  document.getElementById('zainText').value = sampleZainText;
+  const installed = await idbGet('installedTowers');
+  if (installed) {
+    state.towers = installed;
+    updateTowerStatus();
+    const at = await idbGet('installedAt');
+    if (at) document.getElementById('towerStatus').textContent += ` | مثبتة: ${new Date(at).toLocaleString('ar-IQ')}`;
+  }
+  renderResults();
+})();
+
+function copyLink(link){
+  navigator.clipboard.writeText(link).then(()=>{
+    alert('تم نسخ الرابط');
+  }).catch(()=>{
+    alert('فشل النسخ');
+  });
+}
+</script>
+
+</body>
+</html>
